@@ -51,22 +51,22 @@
     <!-- Signature 1 -->
     <div class="card">
       <img src="imgs/avu_sig1.avif" alt="Signature 1">
-      <button onclick="copyBBCode('imgs/avu_sig1.avif', this)">Copy d2jsp BBCode</button>
+      <button onclick="copyBBCode(this)">Copy d2jsp BBCode</button>
     </div>
 
-    <!-- Copy/paste this .card block for more signatures -->
+    <!-- To add more, copy-paste a .card block and only change the img src -->
     <!--
     <div class="card">
       <img src="imgs/avu_sig2.avif" alt="Signature 2">
-      <button onclick="copyBBCode('imgs/avu_sig2.avif', this)">Copy d2jsp BBCode</button>
+      <button onclick="copyBBCode(this)">Copy d2jsp BBCode</button>
     </div>
     -->
   </div>
 
   <script>
-    function copyBBCode(path, btn) {
-      const bbcode = '[img]https://github.io' + path + '[/img]';
-      navigator.clipboard.writeText(bbcode);
+    function copyBBCode(btn) {
+      const fullImgUrl = btn.previousElementSibling.src;
+      navigator.clipboard.writeText('[img]' + fullImgUrl + '[/img]');
 
       const originalText = btn.innerText;
       btn.innerText = 'Copied!';
