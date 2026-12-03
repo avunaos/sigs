@@ -38,6 +38,7 @@
       padding: 8px 14px;
       border-radius: 4px;
       cursor: pointer;
+      min-width: 150px;
     }
     button:hover { background: #b30000; }
   </style>
@@ -47,26 +48,34 @@
   <h1>My Signature Wall</h1>
 
   <div class="gallery">
-    <!-- Copy and paste this .card block for each new signature -->
+    <!-- Signature 1 -->
     <div class="card">
-      <img src="avu_sig1.avif" alt="Signature 1">
-      <button onclick="copyBBCode('avu_sig1.avif')">Copy d2jsp BBCode</button>
+      <img src="imgs/avu_sig1.avif" alt="Signature 1">
+      <button onclick="copyBBCode('imgs/avu_sig1.avif', this)">Copy d2jsp BBCode</button>
     </div>
 
-    <!-- Example second signature -->
+    <!-- Copy/paste this .card block for more signatures -->
     <!--
     <div class="card">
-      <img src="avu_sig2.avif" alt="Signature 2">
-      <button onclick="copyBBCode('avu_sig2.avif')">Copy d2jsp BBCode</button>
+      <img src="imgs/avu_sig2.avif" alt="Signature 2">
+      <button onclick="copyBBCode('imgs/avu_sig2.avif', this)">Copy d2jsp BBCode</button>
     </div>
     -->
   </div>
 
   <script>
-    function copyBBCode(filename) {
-      const url = `https://github.io{filename}`;
-      navigator.clipboard.writeText(`[img]${url}[/img]`);
-      alert('Copied BBCode: [img]' + url + '[/img]');
+    function copyBBCode(path, btn) {
+      const bbcode = '[img]https://github.io' + path + '[/img]';
+      navigator.clipboard.writeText(bbcode);
+
+      const originalText = btn.innerText;
+      btn.innerText = 'Copied!';
+      btn.style.background = '#2e7d32';
+
+      setTimeout(function() {
+        btn.innerText = originalText;
+        btn.style.background = '#8b0000';
+      }, 1500);
     }
   </script>
 
