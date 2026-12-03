@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Avunaos Signature Gallery</title>
+  <style>
+    body {
+      background-color: #111;
+      color: #eee;
+      font-family: sans-serif;
+      text-align: center;
+      padding: 40px 20px;
+    }
+    .gallery {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 24px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .card {
+      background: #1c1c1c;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .card img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin-bottom: 12px;
+    }
+    button {
+      background: #8b0000;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover { background: #b30000; }
+  </style>
+</head>
+<body>
+
+  <h1>My Signature Wall</h1>
+
+  <div class="gallery">
+    <!-- Copy and paste this .card block for each new signature -->
+    <div class="card">
+      <img src="avu_sig1.avif" alt="Signature 1">
+      <button onclick="copyBBCode('avu_sig1.avif')">Copy d2jsp BBCode</button>
+    </div>
+
+    <!-- Example second signature -->
+    <!--
+    <div class="card">
+      <img src="avu_sig2.avif" alt="Signature 2">
+      <button onclick="copyBBCode('avu_sig2.avif')">Copy d2jsp BBCode</button>
+    </div>
+    -->
+  </div>
+
+  <script>
+    function copyBBCode(filename) {
+      const url = `https://github.io{filename}`;
+      navigator.clipboard.writeText(`[img]${url}[/img]`);
+      alert('Copied BBCode: [img]' + url + '[/img]');
+    }
+  </script>
+
+</body>
+</html>
