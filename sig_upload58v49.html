@@ -126,6 +126,30 @@
     .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
     .row .btn { margin-left: auto; }
 
+    /* Manage */
+    .mhead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+    .mhead h2 { margin: 0; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
+    .mhead h2 small { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; margin-left: 6px; }
+    .mhead .link { margin: 0; }
+    .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 5px; }
+    .mcard {
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .mcard .pic { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 50px; }
+    .mcard img { display: block; max-width: 100%; height: auto; }
+    .mcard .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .del {
+      padding: 6px; font-size: 12px; font-weight: 600;
+      color: var(--err); background: none;
+      border: 1px solid #4a2323; border-radius: 6px; cursor: pointer;
+    }
+    .del:hover { background: var(--err); border-color: var(--err); color: #fff; }
+    .del:disabled { opacity: .5; cursor: wait; }
+
     .log { margin-top: 16px; font-size: 13px; line-height: 1.6; }
     .log .ok { color: var(--ok); }
     .log .err { color: var(--err); }
@@ -183,6 +207,16 @@
     </div>
     <div class="log" id="log"></div>
   </section>
+
+  <!-- Manage / delete -->
+  <section id="manage" class="panel hidden" style="margin-top:16px">
+    <div class="mhead">
+      <h2>Manage sigs <small id="mcount"></small></h2>
+      <button class="link" id="mRefresh" type="button">Refresh</button>
+    </div>
+    <div class="mgrid" id="mgrid"></div>
+    <div class="log" id="mlog"></div>
+  </section>
 </div>
 
 <script>
@@ -192,7 +226,7 @@
     repo: 'sigs',              // repo name (avunaos.github.io/sigs/ = repo "sigs")
     branch: '',                // '' = auto-detect the repo's default branch
     siteDir: '',               // folder inside the repo holding index.html + sigs.json ('' = repo root)
-    uploadSubdir: ''           // '' = images go straight into /sigs/ ; e.g. 'imgs' = /sigs/imgs/
+    uploadSubdir: 'imgs'       // images go into /sigs/imgs/  ('' = straight into /sigs/)
   };
   var GALLERY_URL = 'https://avunaos.github.io/sigs/';
 
@@ -216,6 +250,8 @@
   }
   function show(id) {
     ['setup', 'login', 'uploader'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); });
+    $('manage').classList.toggle('hidden', id !== 'uploader');
+    if (id === 'uploader') loadManage();
   }
   function log(el, msg, cls) {
     var div = document.createElement('div');
@@ -454,34 +490,138 @@
     });
   }
 
-  function addToManifest(entries, attempt) {
-    attempt = attempt || 0;
-    var path = joinPath(CFG.siteDir, 'sigs.json');
-    var list = [], sha;
-    return gh(path, { query: '?ref=' + CFG.branch }).then(function (r) {
-      if (r.status === 404) return null;
+  /* ---------- sigs.json (read / change / write) ---------- */
+  function manifestPath() { return joinPath(CFG.siteDir, 'sigs.json'); }
+
+  function readManifest() {
+    return gh(manifestPath(), { query: '?ref=' + CFG.branch }).then(function (r) {
+      if (r.status === 404) return { list: [], sha: undefined };
       if (!r.ok) return ghError(r).then(function (e) { throw e; });
-      return r.json();
-    }).then(function (j) {
-      if (j) {
-        sha = j.sha;
+      return r.json().then(function (j) {
         var parsed = JSON.parse(dec.decode(b64ToBytes(j.content.replace(/\s/g, ''))));
-        list = Array.isArray(parsed) ? parsed : (parsed.sigs || []);
-      }
-      list = entries.concat(list);
+        return { list: Array.isArray(parsed) ? parsed : (parsed.sigs || []), sha: j.sha };
+      });
+    });
+  }
+
+  // change(list) returns the new list; retries if someone else wrote in between
+  function updateManifest(change, message, attempt) {
+    attempt = attempt || 0;
+    return readManifest().then(function (m) {
+      var list = change(m.list);
       var body = {
-        message: 'Update sigs.json (+' + entries.length + ')',
+        message: message,
         content: bytesToB64(enc.encode(JSON.stringify(list, null, 2) + '\n')),
         branch: CFG.branch
       };
-      if (sha) body.sha = sha;
-      return gh(path, { method: 'PUT', body: body });
-    }).then(function (r) {
-      if (r.ok) return;
-      if ((r.status === 409 || r.status === 422) && attempt < 2) return addToManifest(entries, attempt + 1);
-      return ghError(r).then(function (e) { throw e; });
+      if (m.sha) body.sha = m.sha;
+      return gh(manifestPath(), { method: 'PUT', body: body }).then(function (r) {
+        if (r.ok) return list;
+        if ((r.status === 409 || r.status === 422) && attempt < 2) return updateManifest(change, message, attempt + 1);
+        return ghError(r).then(function (e) { throw e; });
+      });
     });
   }
+
+  function addToManifest(entries) {
+    return updateManifest(function (list) { return entries.concat(list); },
+      'Update sigs.json (+' + entries.length + ')');
+  }
+
+  /* ---------- manage / delete ---------- */
+  var manifest = [];
+
+  function entryKey(s) { return (s.file || s.url) + '|' + (s.added || ''); }
+  function previewSrc(s) { return s.url || (GALLERY_URL + s.file); }
+
+  function loadManage() {
+    $('mlog').innerHTML = '';
+    $('mgrid').innerHTML = '<p class="note">Loading…</p>';
+    return readManifest().then(function (m) {
+      manifest = m.list;
+      renderManage();
+    }, function (e) {
+      $('mgrid').innerHTML = '';
+      log($('mlog'), 'Couldn\'t load sigs.json — ' + esc(e.message), 'err');
+    });
+  }
+
+  function renderManage() {
+    var grid = $('mgrid');
+    grid.innerHTML = '';
+    $('mcount').textContent = manifest.length + ' total';
+    if (!manifest.length) { grid.innerHTML = '<p class="note">No sigs yet.</p>'; return; }
+
+    manifest.forEach(function (s) {
+      var card = document.createElement('div');
+      card.className = 'mcard';
+      card.innerHTML = '<div class="pic"><img alt="" loading="lazy"></div><div class="tags"></div>' +
+                       '<button class="del" type="button">Delete</button>';
+      var img = card.querySelector('img');
+      img.src = previewSrc(s);
+      if (s.file) {
+        img.addEventListener('error', function onErr() {
+          img.removeEventListener('error', onErr);
+          img.src = 'https://raw.githubusercontent.com/' + CFG.owner + '/' + CFG.repo + '/' +
+            CFG.branch + '/' + joinPath(CFG.siteDir, s.file) + '?t=' + Date.now();
+        });
+      }
+      var tags = [s.type];
+      if (s.commissioned) tags.push('commissioned');
+      if (s.free) tags.push('free');
+      card.querySelector('.tags').innerHTML = tags.map(function (t) {
+        return '<span class="tag">' + esc(t) + '</span>';
+      }).join('');
+      var btn = card.querySelector('.del');
+      btn.addEventListener('click', function () { deleteSig(s, btn); });
+      grid.appendChild(card);
+    });
+  }
+
+  function deleteFile(path) {
+    return gh(path, { query: '?ref=' + CFG.branch }).then(function (r) {
+      if (r.status === 404) return null; // already gone
+      if (!r.ok) return ghError(r).then(function (e) { throw e; });
+      return r.json();
+    }).then(function (j) {
+      if (!j) return;
+      return gh(path, {
+        method: 'DELETE',
+        body: { message: 'Delete ' + path, sha: j.sha, branch: CFG.branch }
+      }).then(function (r) {
+        if (!r.ok) return ghError(r).then(function (e) { throw e; });
+      });
+    });
+  }
+
+  function deleteSig(s, btn) {
+    var msg = 'Delete this sig from the gallery?' +
+      (s.file ? '\n\nThe image file (' + s.file + ') will be removed from GitHub too.' : '');
+    if (!confirm(msg)) return;
+    btn.disabled = true;
+    btn.textContent = 'Deleting…';
+    var key = entryKey(s);
+
+    updateManifest(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if (entryKey(list[i]) === key) { list.splice(i, 1); break; }
+      }
+      return list;
+    }, 'Remove sig ' + (s.file || s.url)).then(function (list) {
+      manifest = list;
+      renderManage();
+      // only remove the image if it lives in the repo and nothing else uses it
+      var stillUsed = s.file && list.some(function (x) { return x.file === s.file; });
+      if (s.file && !stillUsed) return deleteFile(joinPath(CFG.siteDir, s.file));
+    }).then(function () {
+      log($('mlog'), '✓ Deleted. The gallery updates in about a minute.', 'ok');
+    }, function (e) {
+      log($('mlog'), '✗ Delete failed — ' + esc(e.message), 'err');
+      renderManage();
+    });
+  }
+
+  $('mRefresh').addEventListener('click', loadManage);
 
   $('uploadBtn').addEventListener('click', function () {
     var logEl = $('log');
@@ -509,6 +649,7 @@
       return addToManifest(done.reverse()).then(function () {
         log(logEl, 'Done. The gallery updates in about a minute once GitHub Pages rebuilds — <a href="' +
           GALLERY_URL + '" target="_blank" rel="noopener">open gallery</a>', 'ok');
+        loadManage();
       }, function (e) {
         log(logEl, 'Images uploaded, but sigs.json failed to update — ' + esc(e.message), 'err');
       });
