@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Sig Upload</title>
+  <style>
+    :root {
+      --bg: #111111;
+      --panel: #191919;
+      --border: #212121;
+      --text: #e6e6e6;
+      --muted: #8a8a8a;
+      --accent: #006E89;
+      --accent-hover: #00586e;
+      --ok: #4caf50;
+      --err: #e05555;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+    .wrap { width: 100%; max-width: 640px; }
+    h1 {
+      margin: 0 0 18px;
+      font-size: 18px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+    h1 span { color: var(--accent); }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+    .hidden { display: none !important; }
+    label.field { display: block; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+    label.field input, textarea {
+      display: block;
+      width: 100%;
+      margin-top: 5px;
+      padding: 9px 10px;
+      font: inherit;
+      font-size: 14px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    textarea { font-family: Consolas, monospace; font-size: 12px; height: 90px; resize: vertical; }
+    p.note { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0 0 14px; }
+    p.note code { color: #cfcfcf; }
+
+    .btn {
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .link { background: none; border: 0; color: var(--muted); font-size: 12px; cursor: pointer; padding: 0; margin-top: 12px; }
+    .link:hover { color: #fff; }
+
+    /* Drop zone */
+    .drop {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 170px;
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+      border: 2px dashed #333;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .drop strong { color: var(--text); font-size: 15px; }
+    .drop.over { border-color: var(--accent); background: rgba(0, 110, 137, .08); }
+
+    .queue { list-style: none; margin: 14px 0 0; padding: 0; }
+    .queue li {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px;
+      margin-bottom: 5px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .queue img { width: 90px; height: 40px; object-fit: contain; background: #0b0b0b; border-radius: 4px; }
+    .queue .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tag {
+      padding: 2px 8px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      color: #9fd6e4;
+    }
+    .queue .rm { background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; line-height: 1; }
+    .queue .rm:hover { color: var(--err); }
+
+    .row { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 16px; }
+    .check { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; user-select: none; }
+    .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+    .row .btn { margin-left: auto; }
+
+    .log { margin-top: 16px; font-size: 13px; line-height: 1.6; }
+    .log .ok { color: var(--ok); }
+    .log .err { color: var(--err); }
+    .log a { color: #9fd6e4; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Avunaos <span>Signature</span> Upload</h1>
+
+  <!-- First-time setup: encrypt your GitHub token with a password -->
+  <section id="setup" class="panel hidden">
+    <p class="note">
+      One-time setup. Paste a GitHub fine-grained token (only this repo, <code>Contents: Read and write</code>)
+      and choose a password. The token is encrypted with the password in your browser; only the encrypted text is ever stored.
+    </p>
+    <label class="field">GitHub token <input id="setupToken" type="password" autocomplete="off"></label>
+    <label class="field">Password <input id="setupPw" type="password" autocomplete="new-password"></label>
+    <label class="field">Confirm password <input id="setupPw2" type="password" autocomplete="new-password"></label>
+    <button class="btn" id="setupBtn" type="button">Encrypt &amp; save</button>
+    <div id="setupOut" class="hidden" style="margin-top:16px">
+      <p class="note">
+        Saved for this browser. To unlock from any device, copy this text into
+        <code>ENCRYPTED_TOKEN = '...'</code> near the bottom of this file and re-upload it to GitHub.
+      </p>
+      <textarea id="setupBlob" readonly></textarea>
+      <button class="btn" id="setupContinue" type="button" style="margin-top:10px">Continue</button>
+    </div>
+    <div class="log" id="setupLog"></div>
+  </section>
+
+  <!-- Password gate -->
+  <section id="login" class="panel hidden">
+    <form id="loginForm">
+      <label class="field">Password <input id="pw" type="password" autocomplete="current-password" autofocus></label>
+      <button class="btn" type="submit" id="loginBtn">Unlock</button>
+    </form>
+    <div class="log" id="loginLog"></div>
+    <button class="link" id="resetBtn" type="button">Set up a new token</button>
+  </section>
+
+  <!-- Uploader -->
+  <section id="uploader" class="panel hidden">
+    <div class="drop" id="drop">
+      <strong>Drop images here</strong>
+      <span>or click to choose &middot; jpg = static, png = popout, gif/avif = animated</span>
+    </div>
+    <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.gif,.avif,.webp" multiple hidden>
+    <ul class="queue" id="queue"></ul>
+
+    <div class="row">
+      <label class="check"><input type="checkbox" id="cbCommissioned"> Commissioned</label>
+      <label class="check"><input type="checkbox" id="cbFree"> Free sig</label>
+      <button class="btn" id="uploadBtn" type="button" disabled>Upload</button>
+    </div>
+    <div class="log" id="log"></div>
+  </section>
+</div>
+
+<script>
+  /* ================= CONFIG ================= */
+  var CFG = {
+    owner: 'avunaos',
+    repo: 'avunaos.github.io', // if your gallery repo is named "sigs" instead, use 'sigs' and set siteDir to ''
+    branch: 'main',
+    siteDir: 'sigs',           // folder holding index.html + sigs.json
+    uploadSubdir: ''           // '' = images go straight into /sigs/ ; e.g. 'imgs' = /sigs/imgs/
+  };
+  var GALLERY_URL = 'https://avunaos.github.io/sigs/';
+
+  // Paste the encrypted text from setup here so the page unlocks on any device.
+  var ENCRYPTED_TOKEN = '';
+  /* ========================================== */
+
+  var API = 'https://api.github.com';
+  var LS_KEY = 'sigUploadBlob';
+  var enc = new TextEncoder();
+  var dec = new TextDecoder();
+  var token = null;
+  var queue = [];
+
+  function $(id) { return document.getElementById(id); }
+  function ls(key, val) {
+    try {
+      if (val === undefined) return localStorage.getItem(key);
+      if (val === null) localStorage.removeItem(key); else localStorage.setItem(key, val);
+    } catch (e) { return null; }
+  }
+  function show(id) {
+    ['setup', 'login', 'uploader'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); });
+  }
+  function log(el, msg, cls) {
+    var div = document.createElement('div');
+    if (cls) div.className = cls;
+    div.innerHTML = msg;
+    el.appendChild(div);
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function joinPath() {
+    return Array.prototype.slice.call(arguments).filter(Boolean).join('/').replace(/\/+/g, '/');
+  }
+
+  /* ---------- base64 helpers ---------- */
+  function bytesToB64(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(s);
+  }
+  function b64ToBytes(b64) {
+    var s = atob(b64);
+    var a = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    return a;
+  }
+
+  /* ---------- password encryption (PBKDF2 + AES-GCM) ---------- */
+  function deriveKey(pw, salt) {
+    return crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey'])
+      .then(function (base) {
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt: salt, iterations: 310000, hash: 'SHA-256' },
+          base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      });
+  }
+  function encryptToken(tok, pw) {
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return deriveKey(pw, salt).then(function (key) {
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, enc.encode(tok));
+    }).then(function (ct) {
+      ct = new Uint8Array(ct);
+      var all = new Uint8Array(28 + ct.length);
+      all.set(salt, 0); all.set(iv, 16); all.set(ct, 28);
+      return bytesToB64(all);
+    });
+  }
+  function decryptToken(blob, pw) {
+    var all = b64ToBytes(blob);
+    return deriveKey(pw, all.slice(0, 16)).then(function (key) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(16, 28) }, key, all.slice(28));
+    }).then(function (pt) { return dec.decode(pt); });
+  }
+
+  /* ---------- GitHub API ---------- */
+  function gh(path, opts) {
+    opts = opts || {};
+    var headers = {
+      'Authorization': 'Bearer ' + token,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+    if (opts.body) headers['Content-Type'] = 'application/json';
+    var url = API + '/repos/' + CFG.owner + '/' + CFG.repo + '/contents/' +
+      path.split('/').map(encodeURIComponent).join('/') + (opts.query || '');
+    return fetch(url, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store'
+    });
+  }
+  function ghError(r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      return new Error('GitHub ' + r.status + (j.message ? ': ' + j.message : ''));
+    });
+  }
+  function checkToken() {
+    return fetch(API + '/repos/' + CFG.owner + '/' + CFG.repo, {
+      headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' },
+      cache: 'no-store'
+    }).then(function (r) { if (!r.ok) return ghError(r).then(function (e) { throw e; }); });
+  }
+  function exists(path) {
+    return gh(path, { query: '?ref=' + CFG.branch }).then(function (r) {
+      if (r.status === 404) return false;
+      if (r.ok) return true;
+      return ghError(r).then(function (e) { throw e; });
+    });
+  }
+
+  /* ---------- setup / login ---------- */
+  function currentBlob() { return ENCRYPTED_TOKEN || ls(LS_KEY); }
+
+  $('setupBtn').addEventListener('click', function () {
+    var tok = $('setupToken').value.trim();
+    var pw = $('setupPw').value;
+    $('setupLog').innerHTML = '';
+    if (!tok) return log($('setupLog'), 'Paste your GitHub token.', 'err');
+    if (pw.length < 10) return log($('setupLog'), 'Use a password of at least 10 characters.', 'err');
+    if (pw !== $('setupPw2').value) return log($('setupLog'), 'Passwords don\'t match.', 'err');
+    token = tok;
+    $('setupBtn').disabled = true;
+    checkToken().then(function () {
+      return encryptToken(tok, pw);
+    }).then(function (blob) {
+      ls(LS_KEY, blob);
+      $('setupBlob').value = blob;
+      $('setupOut').classList.remove('hidden');
+      $('setupToken').value = $('setupPw').value = $('setupPw2').value = '';
+    }).catch(function (e) {
+      token = null;
+      log($('setupLog'), 'Token check failed — ' + esc(e.message), 'err');
+    }).then(function () { $('setupBtn').disabled = false; });
+  });
+  $('setupContinue').addEventListener('click', function () { show('uploader'); });
+
+  $('loginForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    $('loginLog').innerHTML = '';
+    $('loginBtn').disabled = true;
+    decryptToken(currentBlob(), $('pw').value).then(function (tok) {
+      token = tok;
+      return checkToken();
+    }).then(function () {
+      $('pw').value = '';
+      show('uploader');
+    }, function (e) {
+      token = null;
+      var msg = e && e.message && e.message.indexOf('GitHub') === 0
+        ? 'Password OK, but GitHub rejected the token (' + esc(e.message) + '). It may have expired — set up a new one.'
+        : 'Wrong password.';
+      log($('loginLog'), msg, 'err');
+    }).then(function () { $('loginBtn').disabled = false; });
+  });
+  $('resetBtn').addEventListener('click', function () {
+    if (!confirm('Set up a new token? The saved one in this browser will be replaced.')) return;
+    ls(LS_KEY, null);
+    show('setup');
+  });
+
+  /* ---------- queue ---------- */
+  function detectType(file) {
+    var ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (ext === 'jpg' || ext === 'jpeg' || ext === 'webp') return 'static';
+    if (ext === 'png') return 'popout';
+    if (ext === 'gif' || ext === 'avif') return 'animated';
+    return null;
+  }
+  function addFiles(files) {
+    Array.prototype.forEach.call(files, function (f) {
+      var type = detectType(f);
+      if (!type) { log($('log'), esc(f.name) + ' skipped — only jpg, png, gif, avif, webp.', 'err'); return; }
+      queue.push({ file: f, type: type, preview: URL.createObjectURL(f) });
+    });
+    renderQueue();
+  }
+  function renderQueue() {
+    var ul = $('queue');
+    ul.innerHTML = '';
+    queue.forEach(function (q, i) {
+      var li = document.createElement('li');
+      li.innerHTML = '<img alt=""><span class="name"></span><span class="tag"></span><button class="rm" title="Remove" type="button">&times;</button>';
+      li.querySelector('img').src = q.preview;
+      li.querySelector('.name').textContent = q.file.name;
+      li.querySelector('.tag').textContent = q.type;
+      li.querySelector('.rm').addEventListener('click', function () {
+        URL.revokeObjectURL(q.preview);
+        queue.splice(i, 1);
+        renderQueue();
+      });
+      ul.appendChild(li);
+    });
+    $('uploadBtn').disabled = !queue.length;
+  }
+
+  var drop = $('drop');
+  drop.addEventListener('click', function () { $('fileInput').click(); });
+  $('fileInput').addEventListener('change', function () { addFiles(this.files); this.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (t) {
+    drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (t) {
+    drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+  });
+  drop.addEventListener('drop', function (e) { addFiles(e.dataTransfer.files); });
+  // stop the browser from opening files dropped outside the zone
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+  /* ---------- upload ---------- */
+  function cleanName(name) {
+    var dot = name.lastIndexOf('.');
+    var base = (dot > 0 ? name.slice(0, dot) : name).toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'sig';
+    var ext = (dot > 0 ? name.slice(dot + 1) : '').toLowerCase().replace('jpeg', 'jpg');
+    return { base: base, ext: ext };
+  }
+
+  function uploadOne(q) {
+    var n = cleanName(q.file.name);
+    var fileName = n.base + '.' + n.ext;
+    var repoPath = joinPath(CFG.siteDir, CFG.uploadSubdir, fileName);
+    return exists(repoPath).then(function (taken) {
+      if (taken) {
+        fileName = n.base + '-' + Date.now().toString(36) + '.' + n.ext;
+        repoPath = joinPath(CFG.siteDir, CFG.uploadSubdir, fileName);
+      }
+      return q.file.arrayBuffer();
+    }).then(function (buf) {
+      return gh(repoPath, {
+        method: 'PUT',
+        body: { message: 'Add sig ' + fileName, content: bytesToB64(new Uint8Array(buf)), branch: CFG.branch }
+      });
+    }).then(function (r) {
+      if (!r.ok) return ghError(r).then(function (e) { throw e; });
+      return joinPath(CFG.uploadSubdir, fileName); // path relative to the gallery page
+    });
+  }
+
+  function addToManifest(entries, attempt) {
+    attempt = attempt || 0;
+    var path = joinPath(CFG.siteDir, 'sigs.json');
+    var list = [], sha;
+    return gh(path, { query: '?ref=' + CFG.branch }).then(function (r) {
+      if (r.status === 404) return null;
+      if (!r.ok) return ghError(r).then(function (e) { throw e; });
+      return r.json();
+    }).then(function (j) {
+      if (j) {
+        sha = j.sha;
+        var parsed = JSON.parse(dec.decode(b64ToBytes(j.content.replace(/\s/g, ''))));
+        list = Array.isArray(parsed) ? parsed : (parsed.sigs || []);
+      }
+      list = entries.concat(list);
+      var body = {
+        message: 'Update sigs.json (+' + entries.length + ')',
+        content: bytesToB64(enc.encode(JSON.stringify(list, null, 2) + '\n')),
+        branch: CFG.branch
+      };
+      if (sha) body.sha = sha;
+      return gh(path, { method: 'PUT', body: body });
+    }).then(function (r) {
+      if (r.ok) return;
+      if ((r.status === 409 || r.status === 422) && attempt < 2) return addToManifest(entries, attempt + 1);
+      return ghError(r).then(function (e) { throw e; });
+    });
+  }
+
+  $('uploadBtn').addEventListener('click', function () {
+    var logEl = $('log');
+    logEl.innerHTML = '';
+    var items = queue.slice();
+    var commissioned = $('cbCommissioned').checked;
+    var free = $('cbFree').checked;
+    var done = [];
+    $('uploadBtn').disabled = true;
+
+    items.reduce(function (p, q) {
+      return p.then(function () {
+        log(logEl, 'Uploading ' + esc(q.file.name) + '…');
+        return uploadOne(q).then(function (file) {
+          done.push({ file: file, type: q.type, commissioned: commissioned, free: free, added: new Date().toISOString() });
+          log(logEl, '✓ ' + esc(file) + ' (' + q.type + ')', 'ok');
+          queue.splice(queue.indexOf(q), 1);
+        }, function (e) {
+          log(logEl, '✗ ' + esc(q.file.name) + ' — ' + esc(e.message), 'err');
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      if (!done.length) return;
+      log(logEl, 'Updating gallery list…');
+      return addToManifest(done.reverse()).then(function () {
+        log(logEl, 'Done. The gallery updates in about a minute once GitHub Pages rebuilds — <a href="' +
+          GALLERY_URL + '" target="_blank" rel="noopener">open gallery</a>', 'ok');
+      }, function (e) {
+        log(logEl, 'Images uploaded, but sigs.json failed to update — ' + esc(e.message), 'err');
+      });
+    }).then(function () {
+      renderQueue();
+      $('cbCommissioned').checked = $('cbFree').checked = false;
+    });
+  });
+
+  /* ---------- start ---------- */
+  if (!window.crypto || !crypto.subtle) {
+    document.querySelector('.wrap').innerHTML += '<p class="note">This page needs HTTPS (open it from github.io).</p>';
+  } else {
+    show(currentBlob() ? 'login' : 'setup');
+  }
+</script>
+</body>
+</html>

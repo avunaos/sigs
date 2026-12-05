@@ -1,0 +1,11 @@
+[
+  { "url": "https://avunaos.github.io/sigs/imgs/avu_sig2.avif", "type": "animated", "commissioned": false, "free": true,  "added": "2026-12-05T00:00:09Z" },
+  { "url": "https://i.imgur.com/vqWG3Cv.jpeg", "type": "static",   "commissioned": true,  "free": false, "added": "2026-12-05T00:00:08Z" },
+  { "url": "https://i.imgur.com/JDFfrKF.png",  "type": "popout",   "commissioned": false, "free": true,  "added": "2026-12-05T00:00:07Z" },
+  { "url": "https://i.imgur.com/vqWG3Cv.jpeg", "type": "static",   "commissioned": false, "free": true,  "added": "2026-12-05T00:00:06Z" },
+  { "url": "https://avunaos.github.io/sigs/imgs/avu_sig2.avif", "type": "animated", "commissioned": true,  "free": false, "added": "2026-12-05T00:00:05Z" },
+  { "url": "https://i.imgur.com/JDFfrKF.png",  "type": "popout",   "commissioned": true,  "free": false, "added": "2026-12-05T00:00:04Z" },
+  { "url": "https://i.imgur.com/JDFfrKF.png",  "type": "popout",   "commissioned": false, "free": true,  "added": "2026-12-05T00:00:03Z" },
+  { "url": "https://avunaos.github.io/sigs/imgs/avu_sig2.avif", "type": "animated", "commissioned": false, "free": true,  "added": "2026-12-05T00:00:02Z" },
+  { "url": "https://i.imgur.com/vqWG3Cv.jpeg", "type": "static",   "commissioned": true,  "free": false, "added": "2026-12-05T00:00:01Z" }
+]
