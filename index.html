@@ -271,7 +271,16 @@
 
   <script>
     // Gallery data comes from sigs.json (written by the upload page).
-    // This list is only used if sigs.json can't be loaded (e.g. opening the file locally).
+    // It's read straight from the GitHub repo so new uploads show instantly,
+    // instead of waiting for GitHub Pages to rebuild. Must match CFG in the upload page.
+    var REPO = { owner: 'avunaos', repo: 'sigs', dir: '' };
+
+    function repoPath(p) { return [REPO.dir, p].filter(Boolean).join('/'); }
+    function rawUrl(p) {
+      return 'https://raw.githubusercontent.com/' + REPO.owner + '/' + REPO.repo + '/HEAD/' + repoPath(p);
+    }
+
+    // Only used when opening the file locally and nothing else loads.
     var FALLBACK = [
       { "url": "https://i.imgur.com/vqWG3Cv.jpeg", "type": "static",   "commissioned": true,  "free": false },
       { "url": "https://i.imgur.com/JDFfrKF.png",  "type": "popout",   "commissioned": false, "free": true  },
@@ -336,6 +345,13 @@
         wrap.className = 'img-wrap';
         var img = document.createElement('img');
         img.src = url;
+        // brand-new uploads aren't on github.io until Pages rebuilds: show them from the repo meanwhile
+        if (s.file) {
+          img.addEventListener('error', function onErr() {
+            img.removeEventListener('error', onErr);
+            img.src = rawUrl(s.file) + '?t=' + Date.now();
+          });
+        }
         img.alt = 'Signature ' + (i + 1);
         img.loading = 'lazy';
         wrap.appendChild(img);
@@ -401,11 +417,38 @@
     setView(store('sigView') === 'small' ? 'small' : 'default');
 
     // Load data
-    fetch('sigs.json?t=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    function getJSON(url, opts) {
+      return fetch(url, opts).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      });
+    }
+    function loadFromRepo() {
+      // GitHub API: always the latest committed version (60 requests/hour per visitor)
+      return getJSON('https://api.github.com/repos/' + REPO.owner + '/' + REPO.repo +
+                     '/contents/' + repoPath('sigs.json'), {
+        headers: { 'Accept': 'application/vnd.github.raw+json' },
+        cache: 'no-store'
+      });
+    }
+    function loadFromSite() {
+      // GitHub Pages copy: can lag a few minutes behind
+      return getJSON('sigs.json?t=' + Date.now(), { cache: 'no-store' });
+    }
+
+    var loadErr = null;
+    loadFromRepo()
+      .catch(loadFromSite)
       .then(function (d) { sigs = Array.isArray(d) ? d : (d.sigs || []); })
-      .catch(function () { sigs = FALLBACK; })
+      .catch(function (e) {
+        if (location.protocol === 'file:') sigs = FALLBACK;
+        else loadErr = e;
+      })
       .then(function () {
+        if (loadErr) {
+          galleryEl.innerHTML = '<div class="empty">Couldn\'t load the signature list. Try refreshing in a minute.</div>';
+          return;
+        }
         sigs.sort(function (a, b) { return (b.added || '').localeCompare(a.added || ''); });
         updateCounts();
         render();
