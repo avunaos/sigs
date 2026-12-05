@@ -188,7 +188,8 @@
       <button class="btn" type="submit" id="loginBtn">Unlock</button>
     </form>
     <div class="log" id="loginLog"></div>
-    <button class="link" id="resetBtn" type="button">Set up a new token</button>
+    <!-- only shown when the password is right but GitHub rejects the token (e.g. expired) -->
+    <button class="link hidden" id="resetExpired" type="button">Set up a new token</button>
   </section>
 
   <!-- Uploader -->
@@ -217,6 +218,8 @@
     <div class="mgrid" id="mgrid"></div>
     <div class="log" id="mlog"></div>
   </section>
+
+  <button class="link hidden" id="resetBtn" type="button">Change GitHub token</button>
 </div>
 
 <script>
@@ -251,6 +254,7 @@
   function show(id) {
     ['setup', 'login', 'uploader'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); });
     $('manage').classList.toggle('hidden', id !== 'uploader');
+    $('resetBtn').classList.toggle('hidden', id !== 'uploader');
     if (id === 'uploader') loadManage();
   }
   function log(el, msg, cls) {
@@ -362,7 +366,8 @@
   }
 
   /* ---------- setup / login ---------- */
-  function currentBlob() { return ENCRYPTED_TOKEN || ls(LS_KEY); }
+  // a token set up in this browser is newer than the one pasted into the file
+  function currentBlob() { return ls(LS_KEY) || ENCRYPTED_TOKEN; }
 
   $('setupBtn').addEventListener('click', function () {
     var tok = $('setupToken').value.trim();
@@ -390,6 +395,7 @@
   $('loginForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     $('loginLog').innerHTML = '';
+    $('resetExpired').classList.add('hidden');
     $('loginBtn').disabled = true;
     decryptToken(currentBlob(), $('pw').value).then(function (tok) {
       token = tok;
@@ -398,18 +404,23 @@
       $('pw').value = '';
       show('uploader');
     }, function (e) {
+      var tokenProblem = !!token; // decrypt worked, so the password was right
       token = null;
-      var msg = e && e.message && e.message.indexOf('GitHub') === 0
+      var msg = tokenProblem
         ? 'Password OK, but GitHub rejected the token (' + esc(e.message) + '). It may have expired — set up a new one.'
         : 'Wrong password.';
       log($('loginLog'), msg, 'err');
+      $('resetExpired').classList.toggle('hidden', !tokenProblem);
     }).then(function () { $('loginBtn').disabled = false; });
   });
-  $('resetBtn').addEventListener('click', function () {
+  function resetToken() {
     if (!confirm('Set up a new token? The saved one in this browser will be replaced.')) return;
     ls(LS_KEY, null);
+    token = null;
     show('setup');
-  });
+  }
+  $('resetBtn').addEventListener('click', resetToken);
+  $('resetExpired').addEventListener('click', resetToken);
 
   /* ---------- queue ---------- */
   function detectType(file) {
