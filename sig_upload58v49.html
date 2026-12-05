@@ -189,9 +189,9 @@
   /* ================= CONFIG ================= */
   var CFG = {
     owner: 'avunaos',
-    repo: 'avunaos.github.io', // if your gallery repo is named "sigs" instead, use 'sigs' and set siteDir to ''
-    branch: 'main',
-    siteDir: 'sigs',           // folder holding index.html + sigs.json
+    repo: 'sigs',              // repo name (avunaos.github.io/sigs/ = repo "sigs")
+    branch: '',                // '' = auto-detect the repo's default branch
+    siteDir: '',               // folder inside the repo holding index.html + sigs.json ('' = repo root)
     uploadSubdir: ''           // '' = images go straight into /sigs/ ; e.g. 'imgs' = /sigs/imgs/
   };
   var GALLERY_URL = 'https://avunaos.github.io/sigs/';
@@ -302,7 +302,20 @@
     return fetch(API + '/repos/' + CFG.owner + '/' + CFG.repo, {
       headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' },
       cache: 'no-store'
-    }).then(function (r) { if (!r.ok) return ghError(r).then(function (e) { throw e; }); });
+    }).then(function (r) {
+      if (r.status === 404) {
+        throw new Error('GitHub 404: repo "' + CFG.owner + '/' + CFG.repo + '" not found. Either the repo name in CONFIG is wrong, ' +
+          'or your token wasn\'t given access to this repo (Repository access → Only select repositories → pick it).');
+      }
+      if (r.status === 401) throw new Error('GitHub 401: token is invalid or expired.');
+      if (!r.ok) return ghError(r).then(function (e) { throw e; });
+      return r.json().then(function (j) {
+        if (j.permissions && !j.permissions.push) {
+          throw new Error('Token can read the repo but not write. Give it "Contents: Read and write".');
+        }
+        if (!CFG.branch) CFG.branch = j.default_branch || 'main';
+      });
+    });
   }
   function exists(path) {
     return gh(path, { query: '?ref=' + CFG.branch }).then(function (r) {
