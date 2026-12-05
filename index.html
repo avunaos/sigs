@@ -245,7 +245,6 @@
       <div class="box">
         <h2>Filters</h2>
         <label class="filter"><input type="checkbox" data-group="type" value="static"> Static <span class="count" data-count="static"></span></label>
-        <label class="filter"><input type="checkbox" data-group="type" value="popout"> Popout <span class="count" data-count="popout"></span></label>
         <label class="filter"><input type="checkbox" data-group="type" value="animated"> Animated <span class="count" data-count="animated"></span></label>
         <div class="sep"></div>
         <label class="filter"><input type="checkbox" data-group="kind" value="commissioned"> Commissioned <span class="count" data-count="commissioned"></span></label>
@@ -313,7 +312,7 @@
     }
 
     function updateCounts() {
-      ['static', 'popout', 'animated'].forEach(function (t) {
+      ['static', 'animated'].forEach(function (t) {
         document.querySelector('[data-count="' + t + '"]').textContent =
           sigs.filter(function (s) { return s.type === t; }).length;
       });
@@ -356,14 +355,18 @@
         img.loading = 'lazy';
         wrap.appendChild(img);
 
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'copy';
-        btn.textContent = 'Copy BBCode';
-        btn.addEventListener('click', function () { copyBBCode(btn, url); });
-
         card.appendChild(wrap);
-        card.appendChild(btn);
+
+        // Copy BBCode only for free sigs
+        if (s.free) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'copy';
+          btn.textContent = 'Copy BBCode';
+          btn.addEventListener('click', function () { copyBBCode(btn, url); });
+          card.appendChild(btn);
+        }
+
         galleryEl.appendChild(card);
       });
     }
@@ -439,7 +442,11 @@
     var loadErr = null;
     loadFromRepo()
       .catch(loadFromSite)
-      .then(function (d) { sigs = Array.isArray(d) ? d : (d.sigs || []); })
+      .then(function (d) {
+        sigs = Array.isArray(d) ? d : (d.sigs || []);
+        // older uploads labelled "popout" now count as static
+        sigs.forEach(function (s) { if (s.type === 'popout') s.type = 'static'; });
+      })
       .catch(function (e) {
         if (location.protocol === 'file:') sigs = FALLBACK;
         else loadErr = e;
