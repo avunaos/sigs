@@ -195,7 +195,7 @@
   <section id="uploader" class="panel hidden">
     <div class="drop" id="drop">
       <strong>Drop images here</strong>
-      <span>or click to choose &middot; jpg = static, png = popout, gif/avif = animated</span>
+      <span>or click to choose &middot; jpg/png = static, gif/avif = animated</span>
     </div>
     <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.gif,.avif,.webp" multiple hidden>
     <ul class="queue" id="queue"></ul>
@@ -414,8 +414,7 @@
   /* ---------- queue ---------- */
   function detectType(file) {
     var ext = (file.name.split('.').pop() || '').toLowerCase();
-    if (ext === 'jpg' || ext === 'jpeg' || ext === 'webp') return 'static';
-    if (ext === 'png') return 'popout';
+    if (ext === 'jpg' || ext === 'jpeg' || ext === 'png' || ext === 'webp') return 'static';
     if (ext === 'gif' || ext === 'avif') return 'animated';
     return null;
   }
@@ -566,7 +565,7 @@
             CFG.branch + '/' + joinPath(CFG.siteDir, s.file) + '?t=' + Date.now();
         });
       }
-      var tags = [s.type];
+      var tags = [s.type === 'popout' ? 'static' : s.type];
       if (s.commissioned) tags.push('commissioned');
       if (s.free) tags.push('free');
       card.querySelector('.tags').innerHTML = tags.map(function (t) {
