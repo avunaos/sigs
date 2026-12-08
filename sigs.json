@@ -1,5 +1,19 @@
 [
   {
+    "file": "imgs/r3.avif",
+    "type": "animated",
+    "commissioned": true,
+    "free": false,
+    "added": "2026-12-08T16:42:19.761Z"
+  },
+  {
+    "file": "imgs/passion2.avif",
+    "type": "animated",
+    "commissioned": true,
+    "free": false,
+    "added": "2026-12-08T16:42:17.714Z"
+  },
+  {
     "file": "imgs/kuhu6p2.png",
     "type": "popout",
     "commissioned": true,
