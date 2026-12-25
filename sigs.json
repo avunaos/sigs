@@ -1,5 +1,12 @@
 [
   {
+    "file": "imgs/r1-my3dxxml.avif",
+    "type": "animated",
+    "commissioned": false,
+    "free": false,
+    "added": "2026-12-25T19:30:28.141Z"
+  },
+  {
     "file": "imgs/avu_sig3.avif",
     "type": "animated",
     "commissioned": true,
